@@ -24,7 +24,7 @@ const TONES = ["Professional", "Witty", "Urgent", "Empathetic", "Informative"];
 function DraftCard({ platform, content, images, onRefine, onImageAdd, onImageDelete, onCopy, isRefining }) {
   const [refinementText, setRefinementText] = useState("");
   const [localRefining, setLocalRefining] = useState(false);
-  const fileInputRef = useState(null);
+  const fileInputRef = useRef(null);
 
   const handleRefine = async () => {
     if (!refinementText.trim()) {
