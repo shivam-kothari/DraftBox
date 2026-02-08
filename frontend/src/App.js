@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import "@/App.css";
 import axios from "axios";
 import { Loader2, Copy, Trash2, ImagePlus, Sparkles } from "lucide-react";
