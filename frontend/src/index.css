@@ -7,6 +7,7 @@
 body {
     margin: 0;
     font-family: 'Manrope', sans-serif;
+    background-color: #0A0A0A;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -17,24 +18,25 @@ code {
 
 @layer base {
     :root {
-        --background: 240 10% 3.9%;
+        /* Industrial minimalist: #0A0A0A background, electric orange primary */
+        --background: 0 0% 4%;
         --foreground: 0 0% 98%;
-        --card: 240 6% 10%;
+        --card: 0 0% 6%;
         --card-foreground: 0 0% 98%;
-        --popover: 240 10% 3.9%;
+        --popover: 0 0% 4%;
         --popover-foreground: 0 0% 98%;
         --primary: 24 95% 53%;
-        --primary-foreground: 240 10% 3.9%;
-        --secondary: 240 4% 16%;
+        --primary-foreground: 0 0% 4%;
+        --secondary: 0 0% 12%;
         --secondary-foreground: 0 0% 98%;
-        --muted: 240 4% 16%;
-        --muted-foreground: 240 5% 65%;
-        --accent: 240 4% 16%;
+        --muted: 0 0% 12%;
+        --muted-foreground: 0 0% 65%;
+        --accent: 0 0% 12%;
         --accent-foreground: 0 0% 98%;
         --destructive: 0 84% 60%;
         --destructive-foreground: 0 0% 98%;
-        --border: 240 4% 16%;
-        --input: 240 4% 16%;
+        --border: 0 0% 14%;
+        --input: 0 0% 14%;
         --ring: 24 95% 53%;
         --radius: 0.25rem;
     }
