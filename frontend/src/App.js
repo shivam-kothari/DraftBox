@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useScroll, useTransform, motion } from "framer-motion";
 import "@/App.css";
 import axios from "axios";
 import { Loader2, Copy, Trash2, ImagePlus, Sparkles } from "lucide-react";
@@ -7,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
+import { HeroSection } from "@/components/HeroSection";
+import { WorkspaceSection } from "@/components/WorkspaceSection";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -170,6 +173,18 @@ function App() {
   const [linkedinRefining, setLinkedinRefining] = useState(false);
   const [twitterRefining, setTwitterRefining] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
+  const scrollContainerRef = useRef(null);
+  const scrollTriggerRef = useRef(null);
+
+  const { scrollYProgress } = useScroll({
+    container: scrollContainerRef,
+    target: scrollTriggerRef,
+    offset: ["start start", "end start"],
+  });
+  const heroScale = useTransform(scrollYProgress, [0, 1], [1, 0.4]);
+  const heroOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const workspaceScale = useTransform(scrollYProgress, [0, 1], [0.8, 1]);
+  const workspaceOpacity = useTransform(scrollYProgress, [0, 0.6], [0, 1]);
 
   const handleGenerate = async () => {
     if (!idea.trim()) {
@@ -246,10 +261,16 @@ function App() {
   return (
     <>
       <Toaster position="top-right" />
-      <div className="min-h-screen bg-background">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 h-screen overflow-hidden">
-          {/* Left Sidebar - Input Area */}
-          <div className="col-span-1 lg:col-span-4 h-full overflow-y-auto border-r border-border p-6 lg:p-8 bg-card/30 backdrop-blur-sm">
+      <div
+        ref={scrollContainerRef}
+        className="h-screen overflow-y-auto overflow-x-hidden bg-background snap-y snap-mandatory"
+      >
+        <HeroSection style={{ scale: heroScale, opacity: heroOpacity }} />
+        <div ref={scrollTriggerRef} className="h-[100vh] shrink-0 snap-start" aria-hidden="true" />
+        <WorkspaceSection style={{ scale: workspaceScale, opacity: workspaceOpacity }}>
+          <div className="sticky top-0 grid grid-cols-1 lg:grid-cols-12 gap-0 min-h-screen overflow-hidden">
+            {/* Left Sidebar - Input Area */}
+            <div className="col-span-1 lg:col-span-4 h-screen overflow-y-auto border-r border-border p-6 lg:p-8 bg-card/30 backdrop-blur-sm">
             <div className="space-y-6">
               <div>
                 <h1 className="font-mono text-4xl md:text-5xl font-bold uppercase tracking-tighter mb-2" data-testid="app-title">
@@ -339,7 +360,8 @@ function App() {
               />
             </div>
           </div>
-        </div>
+          </div>
+        </WorkspaceSection>
       </div>
     </>
   );
