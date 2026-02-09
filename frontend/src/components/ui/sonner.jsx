@@ -2,9 +2,11 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, toast } from "sonner"
 
 const Toaster = ({
+  theme: themeProp,
   ...props
 }) => {
-  const { theme = "system" } = useTheme()
+  const { theme: themeFromContext = "system" } = useTheme()
+  const theme = themeProp ?? themeFromContext ?? "light"
 
   return (
     <Sonner

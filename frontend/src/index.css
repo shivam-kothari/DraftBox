@@ -1,13 +1,21 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;900&family=Manrope:wght@300;400;500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;700&family=Manrope:wght@300;400;500;700;800;900&family=Outfit:wght@200;300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Soft Paper background with subtle dot-grid */
+.bg-soft-paper {
+  background-color: #FBFBFD;
+  background-image: radial-gradient(circle at 1px 1px, rgba(0, 0, 0, 0.06) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
 body {
     margin: 0;
-    font-family: 'Manrope', sans-serif;
-    background-color: #0A0A0A;
+    padding: 0;
+    font-family: 'Manrope', 'Inter', sans-serif;
+    background: linear-gradient(165deg, #EDE0F5 0%, #D5E8F5 45%, #F5E6DC 100%);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -18,27 +26,30 @@ code {
 
 @layer base {
     :root {
-        /* Industrial minimalist: #0A0A0A background, electric orange primary */
-        --background: 0 0% 4%;
-        --foreground: 0 0% 98%;
-        --card: 0 0% 6%;
-        --card-foreground: 0 0% 98%;
-        --popover: 0 0% 4%;
-        --popover-foreground: 0 0% 98%;
-        --primary: 24 95% 53%;
-        --primary-foreground: 0 0% 4%;
-        --secondary: 0 0% 12%;
-        --secondary-foreground: 0 0% 98%;
-        --muted: 0 0% 12%;
-        --muted-foreground: 0 0% 65%;
-        --accent: 0 0% 12%;
-        --accent-foreground: 0 0% 98%;
+        /* SaaS-Modern light theme: Soft Paper, Modern Cobalt accent */
+        --background: 0 0% 98.5%;
+        --foreground: 222 47% 11%;
+        --card: 0 0% 100%;
+        --card-foreground: 222 47% 11%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 222 47% 11%;
+        --primary: 239 84% 67%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 220 14% 96%;
+        --secondary-foreground: 222 47% 11%;
+        --muted: 220 14% 96%;
+        --muted-foreground: 220 9% 46%;
+        --accent: 239 84% 67%;
+        --accent-foreground: 0 0% 100%;
         --destructive: 0 84% 60%;
         --destructive-foreground: 0 0% 98%;
-        --border: 0 0% 14%;
-        --input: 0 0% 14%;
-        --ring: 24 95% 53%;
-        --radius: 0.25rem;
+        --border: 220 13% 95%;
+        --input: 220 13% 95%;
+        --ring: 239 84% 67%;
+        --radius: 0.5rem;
+        --border-soft: 220 13% 91%;
+        --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.06);
+        --shadow-soft-hover: 0 8px 24px rgba(0, 0, 0, 0.1);
     }
 }
 

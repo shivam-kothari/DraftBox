@@ -1,23 +1,55 @@
 from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import json
+import re
+import httpx
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Literal
 import uuid
 from datetime import datetime, timezone
-from emergentintegrations.llm.chat import LlmChat, UserMessage
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / '.env', override=True)
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# Optional MongoDB (for local dev without DB)
+try:
+    from motor.motor_asyncio import AsyncIOMotorClient
+    mongo_url = os.environ.get('MONGO_URL')
+    db_name = os.environ.get('DB_NAME')
+    if mongo_url and db_name:
+        client = AsyncIOMotorClient(mongo_url)
+        db = client[db_name]
+    else:
+        client = None
+        db = None
+except Exception as e:
+    logger.warning("MongoDB not configured: %s", e)
+    client = None
+    db = None
+
+# Gemini API config (direct REST calls - no SDK needed)
+_GEMINI_MODEL = "gemini-2.5-flash"
+_GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{_GEMINI_MODEL}:generateContent"
+
+
+def _get_api_key() -> str:
+    """Read SECRET_API_KEY fresh from .env file every time to avoid stale env vars."""
+    from dotenv import dotenv_values
+    vals = dotenv_values(ROOT_DIR / '.env')
+    key = vals.get('SECRET_API_KEY', '').strip()
+    if not key:
+        raise HTTPException(status_code=500, detail="SECRET_API_KEY not set in backend/.env")
+    return key
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
@@ -52,25 +84,54 @@ class RefineResponse(BaseModel):
     text: str
 
 
-def get_llm_chat():
-    api_key = os.environ.get('EMERGENT_LLM_KEY') or os.environ.get('GEMINI_API_KEY')
-    if not api_key:
-        raise HTTPException(status_code=500, detail="API key not configured")
-    
-    chat = LlmChat(
-        api_key=api_key,
-        session_id=str(uuid.uuid4()),
-        system_message="You are an expert social media content creator."
-    )
-    chat.with_model("gemini", "gemini-3-flash-preview")
-    return chat
+async def _call_gemini(prompt: str, system_instruction: str = "You are an expert social media content creator.") -> str:
+    """Call Gemini REST API directly and return the text response."""
+    api_key = _get_api_key()
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "systemInstruction": {"parts": [{"text": system_instruction}]},
+    }
+
+    async with httpx.AsyncClient(timeout=30.0) as http:
+        resp = await http.post(
+            _GEMINI_URL,
+            params={"key": api_key},
+            json=payload,
+        )
+
+    if resp.status_code == 429:
+        raise HTTPException(
+            status_code=429,
+            detail="Gemini API quota exceeded. Your free-tier daily limit has been reached. "
+                   "Please wait until the quota resets (usually next day), or add billing at https://aistudio.google.com/apikey",
+        )
+    if resp.status_code != 200:
+        body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else resp.text
+        logger.error("Gemini API error %d: %s", resp.status_code, body)
+        raise HTTPException(status_code=502, detail=f"Gemini API error ({resp.status_code}): {body}")
+
+    data = resp.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def _parse_json(text: str) -> dict:
+    """Extract and parse JSON from an LLM response (may be wrapped in markdown fences)."""
+    cleaned = re.sub(r"^```(?:json)?\s*", "", text.strip())
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        match = re.search(r'\{[\s\S]*\}', text)
+        if match:
+            return json.loads(match.group())
+        raise ValueError("Could not parse JSON from LLM response")
 
 
 @api_router.post("/generate", response_model=GenerateResponse)
 async def generate_content(request: GenerateRequest):
+    logger.info("POST /api/generate received: idea=%s, tone=%s", (request.idea or "")[:50], request.tone)
     try:
-        chat = get_llm_chat()
-        
         prompt = f"""Generate social media posts based on this idea: "{request.idea}"
 
 Tone: {request.tone}
@@ -93,23 +154,12 @@ Return JSON with this exact structure:
 
 Make sure hashtags are relevant and trending. Do not include # symbol in hashtags."""
 
-        message = UserMessage(text=prompt)
-        response = await chat.send_message(message)
-        
-        import json
-        try:
-            data = json.loads(response)
-        except json.JSONDecodeError:
-            import re
-            json_match = re.search(r'\{[\s\S]*\}', response)
-            if json_match:
-                data = json.loads(json_match.group())
-            else:
-                raise ValueError("Could not parse JSON from response")
-        
+        response_text = await _call_gemini(prompt)
+        data = _parse_json(response_text)
+
         linkedin_data = data.get("linkedin", {})
         twitter_data = data.get("twitter", {})
-        
+
         return GenerateResponse(
             linkedin=PostContent(
                 text=linkedin_data.get("text", ""),
@@ -120,6 +170,8 @@ Make sure hashtags are relevant and trending. Do not include # symbol in hashtag
                 hashtags=twitter_data.get("hashtags", [])
             )
         )
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Generation error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Content generation failed: {str(e)}")
@@ -128,8 +180,6 @@ Make sure hashtags are relevant and trending. Do not include # symbol in hashtag
 @api_router.post("/refine", response_model=RefineResponse)
 async def refine_content(request: RefineRequest):
     try:
-        chat = get_llm_chat()
-        
         prompt = f"""Refine this {request.platform} post based on the instruction.
 
 Current text: "{request.current_text}"
@@ -138,14 +188,15 @@ Instruction: {request.instruction}
 
 Return ONLY the refined text, nothing else. Keep it appropriate for {request.platform}."""
 
-        message = UserMessage(text=prompt)
-        response = await chat.send_message(message)
-        
-        refined_text = response.strip()
+        response_text = await _call_gemini(prompt)
+
+        refined_text = response_text.strip()
         if refined_text.startswith('"') and refined_text.endswith('"'):
             refined_text = refined_text[1:-1]
-        
+
         return RefineResponse(text=refined_text)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Refinement error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Content refinement failed: {str(e)}")
@@ -166,12 +217,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    if client is not None:
+        client.close()

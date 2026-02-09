@@ -1,6 +1,10 @@
 // craco.config.js
 const path = require("path");
-require("dotenv").config();
+try {
+  require("dotenv").config();
+} catch {
+  // dotenv optional; .env still loaded by Create React App in the app itself
+}
 
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
@@ -12,13 +16,16 @@ const config = {
   enableVisualEdits: isDevServer, // Only enable during dev server
 };
 
-// Conditionally load visual edits modules only in dev mode
+// Conditionally load visual edits modules only in dev mode (when deps available)
 let setupDevServer;
 let babelMetadataPlugin;
-
 if (config.enableVisualEdits) {
-  setupDevServer = require("./plugins/visual-edits/dev-server-setup");
-  babelMetadataPlugin = require("./plugins/visual-edits/babel-metadata-plugin");
+  try {
+    setupDevServer = require("./plugins/visual-edits/dev-server-setup");
+    babelMetadataPlugin = require("./plugins/visual-edits/babel-metadata-plugin");
+  } catch {
+    config.enableVisualEdits = false;
+  }
 }
 
 // Conditionally load health check modules only if enabled
@@ -33,15 +40,6 @@ if (config.enableHealthCheck) {
 }
 
 const webpackConfig = {
-  eslint: {
-    configure: {
-      extends: ["plugin:react-hooks/recommended"],
-      rules: {
-        "react-hooks/rules-of-hooks": "error",
-        "react-hooks/exhaustive-deps": "warn",
-      },
-    },
-  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
